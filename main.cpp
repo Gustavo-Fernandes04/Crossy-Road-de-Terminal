@@ -63,7 +63,7 @@ const std::string COR_AMARELO  = "\033[1;33m"; // Linha de chegada (=) e HUD
 const std::string COR_CIANO    = "\033[1;36m"; // Bordas e zona segura (.)
 const std::string COR_CINZA    = "\033[90m";   // Ruas (-)
 
-// --- ESTRUTURAS DE DADOS ---
+// Estruturas de Dados
 struct Jogador {
     int x = LARGURA / 2;
     int y = ALTURA - 1;
@@ -84,14 +84,14 @@ struct Faixa {
     std::vector<Carro> carros;
 };
 
-// Estado global do jogo (recursos compartilhados entre as threads - Região Crítica)
+// Estado global do jogo (recursos compartilhados entre as threads / Região Crítica)
 Jogador player;
 std::vector<Faixa> faixas;
 int carrosAtivos = 0;                     // Quantidade atual de carros na pista
 int maxCarrosAtual = CARROS_INICIAIS;     // Teto dinâmico atual de vagas liberadas
 std::atomic<bool> jogando{true};          // Flag atômica para encerramento seguro das threads
 
-// --- SEMÁFOROS (Fase 3 e Fase 4) ---
+// Semáforos (Fase 3 e Fase 4)
 // 1. Semáforo Binário (Exclusão Mútua / Mutex):
 // Garante que apenas uma thread por vez leia ou altere 'faixas', 'player' e contadores,
 // eliminando condições de corrida (Race Conditions) na região crítica.
@@ -122,7 +122,7 @@ void configurarTerminalLinux() {
 }
 #endif
 
-// --- LEITURA DE TECLADO NATIVA ---
+// Leitura do Teclado
 char lerTecla() {
 #ifdef _WIN32
     return _getch();
@@ -145,9 +145,9 @@ void inicializarMapa() {
     }
 }
 
-// --- THREAD PRODUTORA DE CARROS (Produtor-Consumidor) ---
+// Thread produtora de carros (Produtor-Consumidor)
 // Gera novos carros nas faixas enquanto houver vagas disponíveis no semáforo contador.
-// PREVENÇÃO DE DEADLOCK: Esta thread sempre adquire 'semVagasCarros' ANTES de 'semEstado'.
+// Prevenção de Deadlock: Esta thread sempre adquire 'semVagasCarros' antes de 'semEstado'.
 // Se fizesse o inverso, poderia travar 'semEstado' enquanto dorme por falta de vagas,
 // impedindo as faixas de moverem carros para fora e liberarem vagas.
 void gerarCarros() {
@@ -192,7 +192,7 @@ void gerarCarros() {
     }
 }
 
-// --- THREAD DE FAIXA (Ambiente Concorrente / Consumidor de Vagas) ---
+// Thread de faixa (Ambiente Concorrente / Consumidor de Vagas)
 // Cada faixa executa esta função em uma thread independente, movendo seus carros
 // continuamente mesmo enquanto a thread principal aguarda o input do usuário.
 void executarFaixa(int indice) {
@@ -255,7 +255,7 @@ void verificarColisaoInterno() {
     }
 }
 
-// --- RENDERIZAÇÃO ANSI COM BUFFER E CORES ---
+// Renderização ANSI (com buffer e cores)
 void desenharTela() {
     // 1. Cria o buffer vazio da tela
     std::vector<std::string> buffer(ALTURA, std::string(LARGURA, ' '));
@@ -333,7 +333,7 @@ void desenharTela() {
     std::cout << quadro << std::flush;
 }
 
-// --- THREAD DE RENDERIZAÇÃO E COLISÃO ---
+// Thread de renderização e colisão
 // Atualiza a tela continuamente e detecta colisão
 void loopRenderizacao() {
     while (jogando) {
