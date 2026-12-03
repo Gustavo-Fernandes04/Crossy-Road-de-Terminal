@@ -55,15 +55,15 @@ const int LARGURA = 34;
 const int CARROS_INICIAIS = 10;      // Limite inicial de carros simultâneos no Nível 1
 const int MAX_ABSOLUTO_CARROS = 24;  // Teto máximo suportado pelo semáforo contador
 
-// Códigos de cores ANSI nativos do terminal (zero dependências externas)
+// Códigos de cores ANSI
 const std::string COR_RESET    = "\033[0m";
 const std::string COR_VERDE    = "\033[1;32m"; // Jogador (@)
 const std::string COR_VERMELHO = "\033[1;31m"; // Carros (#)
 const std::string COR_AMARELO  = "\033[1;33m"; // Linha de chegada (=) e HUD
 const std::string COR_CIANO    = "\033[1;36m"; // Bordas e zona segura (.)
-const std::string COR_CINZA    = "\033[90m";   // Asfalto (-)
+const std::string COR_CINZA    = "\033[90m";   // Ruas (-)
 
-// --- ESTRUTURAS DE DADOS (Opção A) ---
+// --- ESTRUTURAS DE DADOS ---
 struct Jogador {
     int x = LARGURA / 2;
     int y = ALTURA - 1;
@@ -84,7 +84,7 @@ struct Faixa {
     std::vector<Carro> carros;
 };
 
-// Estado global do jogo (recursos compartilhados entre as threads - Seção Crítica)
+// Estado global do jogo (recursos compartilhados entre as threads - Região Crítica)
 Jogador player;
 std::vector<Faixa> faixas;
 int carrosAtivos = 0;                     // Quantidade atual de carros na pista
@@ -94,7 +94,7 @@ std::atomic<bool> jogando{true};          // Flag atômica para encerramento seg
 // --- SEMÁFOROS (Fase 3 e Fase 4) ---
 // 1. Semáforo Binário (Exclusão Mútua / Mutex):
 // Garante que apenas uma thread por vez leia ou altere 'faixas', 'player' e contadores,
-// eliminando condições de corrida (Race Conditions) na seção crítica.
+// eliminando condições de corrida (Race Conditions) na região crítica.
 std::binary_semaphore semEstado{1};
 
 // 2. Semáforo Contador (Produtor-Consumidor com expansão dinâmica):
@@ -122,7 +122,7 @@ void configurarTerminalLinux() {
 }
 #endif
 
-// --- LEITURA DE TECLADO NATIVA (Opção B) ---
+// --- LEITURA DE TECLADO NATIVA ---
 char lerTecla() {
 #ifdef _WIN32
     return _getch();
@@ -255,7 +255,7 @@ void verificarColisaoInterno() {
     }
 }
 
-// --- RENDERIZAÇÃO ANSI COM BUFFER E CORES (Opção A + Opção B) ---
+// --- RENDERIZAÇÃO ANSI COM BUFFER E CORES ---
 void desenharTela() {
     // 1. Cria o buffer vazio da tela
     std::vector<std::string> buffer(ALTURA, std::string(LARGURA, ' '));
@@ -275,7 +275,7 @@ void desenharTela() {
         }
     }
 
-    // Seção crítica: garante leitura consistente de 'faixas' e 'player' durante colisão e desenho
+    // Região crítica: garante leitura consistente de 'faixas' e 'player' durante colisão e desenho
     semEstado.acquire();
 
     verificarColisaoInterno();
@@ -295,7 +295,7 @@ void desenharTela() {
     // 4. Desenha o jogador por cima de tudo
     buffer[player.y][player.x] = '@';
 
-    // Copia os valores do HUD antes de soltar o semáforo para fazer I/O fora da seção crítica
+    // Copia os valores do HUD antes de soltar o semáforo para fazer I/O fora da região crítica
     int vidasAtual = player.vidas;
     int pontosAtual = player.pontos;
     int nivelAtual = player.nivel;
@@ -304,7 +304,7 @@ void desenharTela() {
 
     semEstado.release(); // Libera o estado antes de realizar I/O pesado no terminal
 
-    // 5. Monta um único bloco de saída com cores ANSI e reposiciona o cursor (sem piscar)
+    // 5. Monta um único bloco de saída com cores ANSI e reposiciona o cursor
     std::string quadro = "\033[H";
     quadro += COR_AMARELO + "=== Crossy Road Terminal | Nivel: " + std::to_string(nivelAtual) +
               " | Vidas: " + std::to_string(vidasAtual) +
@@ -334,7 +334,7 @@ void desenharTela() {
 }
 
 // --- THREAD DE RENDERIZAÇÃO E COLISÃO ---
-// Atualiza a tela continuamente (~30 FPS) e detecta atropelamentos em tempo real
+// Atualiza a tela continuamente e detecta colisão
 void loopRenderizacao() {
     while (jogando) {
         desenharTela();
@@ -345,7 +345,7 @@ void loopRenderizacao() {
 }
 
 // Aplica a progressão de dificuldade alternada ao cruzar a pista
-// (Chamada dentro da seção crítica de processarMovimento)
+// (Chamada dentro da região crítica de processarMovimento)
 void avancarNivel() {
     player.pontos += 100;
     player.nivel++;
